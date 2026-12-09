@@ -1,4 +1,6 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
+// Vendored from @lovable.dev/vite-tanstack-config 2.28.0 (vendor/lovable-vite-config)
+// because the deploy environment cannot fetch that package during install.
+// It already includes the following — do NOT add them manually
 // or the app will break with duplicate plugins:
 //   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
@@ -7,7 +9,7 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig } from "./vendor/lovable-vite-config/dist/index.js";
 
 export default defineConfig({
   tanstackStart: {
