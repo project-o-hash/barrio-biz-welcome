@@ -62,3 +62,23 @@ footer{background:#0f172a;color:#cbd5e1;padding:36px 0;text-align:center}
 <footer id="contact"><div class="w"><p><b>${name}</b> · ${industry}</p><p style="margin-top:8px">${premium ? "Chat with our AI receptionist anytime — English or Español." : "Contact us to book your appointment."}</p></div></footer>
 </body></html>`;
 }
+
+export function injectEditMode(html: string): string {
+  return html.replace("</body>", `<script>
+(function(){
+  var s=document.createElement('style');
+  s.textContent='[contenteditable]{outline:1px dashed #1C64F2;outline-offset:2px;cursor:text}[contenteditable]:hover{outline:2px solid #1C64F2}[contenteditable]:focus{outline:2px solid #1C64F2;background:#eff6ff}body.editmode *{pointer-events:auto}';
+  document.head.appendChild(s);
+  document.body.classList.add('editmode');
+  var targets=document.querySelectorAll('h1,h2,h3,p,span,a,li,b');
+  targets.forEach(function(el){
+    if(el.closest('.no-edit'))return;
+    if(el.querySelector('img,script'))return;
+    if(!el.textContent || !el.textContent.trim())return;
+    el.setAttribute('contenteditable','plaintext-only');
+    el.setAttribute('spellcheck','false');
+  });
+  document.querySelectorAll('nav a.btn').forEach(function(el){el.removeAttribute('contenteditable')});
+})();
+</script></body>`);
+}

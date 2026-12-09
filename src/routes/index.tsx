@@ -4,9 +4,8 @@ import { buildSiteHtml, type Plan } from "../lib/site-template";
 
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { generateShop, requestOwnerCode, verifyOwnerCode, testBooking } from "../lib/shops.functions";
+import { generateShop, testBooking } from "../lib/shops.functions";
 import { siteSchema } from "../lib/shop-schema";
-import { setOwnerToken } from "../lib/shop-auth";
 import setupSql from "../../setup/external-supabase.sql?raw";
 
 export const Route = createFileRoute("/")({
@@ -32,18 +31,13 @@ function Index() {
   const [genPlan, setGenPlan] = useState<Plan>("basic");
   const [email, setEmail] = useState<string | null>(null);
   const [shopId, setShopId] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [verified, setVerified] = useState("");
+  const [editMode, setEditMode] = useState(false);
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
   const generateCall = useServerFn(generateShop);
-  const codeCall = useServerFn(requestOwnerCode);
-  const verifyCall = useServerFn(verifyOwnerCode);
   const testCall = useServerFn(testBooking);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "The request failed. Please check setup and try again.");
-  const codeMutation = useMutation({ mutationFn: codeCall, onSuccess: () => { setError(""); setEmail("Check your owner inbox for the verification code. If your Supabase email template sends a link instead, set it to include {{ .Token }}."); }, onError: fail });
-  const verifyMutation = useMutation({ mutationFn: verifyCall, onSuccess: (token) => { setOwnerToken(token); setVerified(f.email); setError(""); setEmail("Owner email verified for this session."); }, onError: fail });
-  const generation = useMutation({ mutationFn: generateCall, onSuccess: (shop) => { setHtml(buildSiteHtml(shop)); setShopId(shop.id); setGenPlan(shop.plan); setEmail(null); setError(""); queryClient.invalidateQueries({ queryKey: ["shop", shop.id] }); }, onError: fail });
+  const generation = useMutation({ mutationFn: generateCall, onSuccess: (shop) => { setHtml(buildSiteHtml(shop)); setShopId(shop.id); setGenPlan(shop.plan); setEmail(null); setError(""); setEditMode(false); queryClient.invalidateQueries({ queryKey: ["shop", shop.id] }); }, onError: fail });
   const test = useMutation({ mutationFn: testCall, onSuccess: (result) => { setEmail(result.message); setError(""); }, onError: fail });
 
   const scroll = () => genRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -100,8 +94,8 @@ function Index() {
           <h2 className="text-4xl font-bold">AI Website Generator</h2>
           <p className="mt-2 text-muted-foreground">Fill in your details and generate a live preview.</p>
           <details className="mt-5 rounded-xl border border-border bg-card p-4">
-            <summary className="cursor-pointer font-medium">First-time Supabase & email setup</summary>
-            <p className="mt-3 text-sm text-muted-foreground">Before your first generation, run the SQL below in your Supabase SQL Editor. It keeps existing shops and adds copy storage and private booking delivery. Run it once only. In Authentication → Email Templates → Magic Link, include {"{{ .Token }}"} for owner verification codes.</p>
+            <summary className="cursor-pointer font-medium">First-time Supabase setup</summary>
+            <p className="mt-3 text-sm text-muted-foreground">Before your first generation, run the SQL below in your Supabase SQL Editor. It keeps existing shops and adds copy storage and private booking delivery. Run it once only.</p>
             <p className="mt-3 text-sm text-muted-foreground">The current Resend testing sender only emails your Resend account owner. Verify your own domain in Resend before emailing other business owners, then update BOOKING_FROM_EMAIL in Project Settings → Secrets.</p>
             <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap text-xs">{setupSql}</pre>
             <button className="mt-3 rounded-lg border border-border px-3 py-2 text-sm" onClick={() => navigator.clipboard.writeText(setupSql).then(() => setEmail("Setup SQL copied.")).catch(() => setError("Select and copy the SQL above."))}>Copy Setup SQL</button>
@@ -122,29 +116,33 @@ function Index() {
               <L label="Photo URLs (optional)"><textarea rows={2} className={field} value={f.photoUrls} onChange={up("photoUrls")} placeholder="https://..." /></L>
               <L label={`Or upload photos${uploads.length ? ` (${uploads.length} added)` : ""}`}><input type="file" accept="image/*" multiple onChange={onFiles} className="text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-foreground" /></L>
               <L label="Owner Email"><input type="email" className={field} value={f.email} onChange={up("email")} /></L>
-              <p className="text-xs text-muted-foreground">Verify the owner inbox before saving a website. Verification lasts for this session.</p>
-              <button onClick={() => { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) { setError("Enter a valid owner email address."); return; } codeMutation.mutate({ data: { email: f.email } }); }} disabled={codeMutation.isPending} className="rounded-lg border border-border px-3 py-2 text-sm">{codeMutation.isPending ? "Sending code…" : "Send Verification Code"}</button>
-              <L label="Verification Code"><input className={field} value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" /></L>
-              <button onClick={() => { if (!/^\d{6,8}$/.test(code)) { setError("Enter the 6–8 digit code from your owner inbox."); return; } verifyMutation.mutate({ data: { email: f.email, code } }); }} disabled={verifyMutation.isPending} className="rounded-lg border border-border px-3 py-2 text-sm">Verify Owner Email</button>
+              <p className="text-xs text-muted-foreground">Booking emails and the test email are sent to this owner address.</p>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               {email && !html && <p role="status" className="text-sm text-muted-foreground">{email}</p>}
-              <button onClick={generate} disabled={generation.isPending || verified !== f.email} className="bg-gradient-brand shadow-glow w-full rounded-xl py-3.5 font-semibold text-primary-foreground hover:opacity-90">{generation.isPending ? "Writing and saving website…" : "Generate Live Website"}</button>
+              <button onClick={generate} disabled={generation.isPending} className="bg-gradient-brand shadow-glow w-full rounded-xl py-3.5 font-semibold text-primary-foreground hover:opacity-90">{generation.isPending ? "Writing and saving website…" : "Generate Live Website"}</button>
             </div>
 
             <div className="min-w-0 space-y-4">
               {html ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" checked={editMode} onChange={(e) => setEditMode(e.target.checked)} className="size-4 accent-[var(--color-primary,theme(colors.primary))]" />
+                      Edit Mode — click any text on the preview to edit it
+                    </label>
                     <span className="text-sm text-muted-foreground">{genPlan === "premium" ? "Premium preview · AI receptionist active (bottom-right)" : "Basic preview"}</span>
-                    {genPlan === "premium" && (
-                      <button disabled={test.isPending} onClick={() => shopId && test.mutate({ data: { shopId, requestId: crypto.randomUUID() } })} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:opacity-90">{test.isPending ? "Sending…" : "Send Test Booking Email"}</button>
-                    )}
                   </div>
+                  {genPlan === "premium" && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button disabled={test.isPending} onClick={() => shopId && test.mutate({ data: { shopId, requestId: crypto.randomUUID(), email: f.email } })} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:opacity-90">{test.isPending ? "Sending…" : "Send Test Booking Email"}</button>
+                      <span className="text-xs text-muted-foreground">Sent to {f.email}</span>
+                    </div>
+                  )}
                   {shopId && <div className="flex flex-wrap gap-3 text-sm"><Link to="/demo/$shopId" params={{ shopId }} className="text-accent underline">Open Shareable Website</Link><button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/demo/${shopId}`).then(() => setEmail("Share link copied.")).catch(() => setError("Copy the link from the shareable website address bar."))} className="text-accent underline">Copy Share Link</button></div>}
                   {email && <pre className="overflow-auto whitespace-pre-wrap rounded-xl border border-accent/40 bg-background p-5 text-sm">{email}</pre>}
                   <div className="overflow-hidden rounded-2xl border border-border shadow-glow">
                     <div className="flex items-center gap-1.5 bg-muted px-4 py-2.5"><i className="size-3 rounded-full bg-destructive" /><i className="size-3 rounded-full bg-chart-4" /><i className="size-3 rounded-full bg-accent" /></div>
-                    <iframe key={html} title="Generated website preview" srcDoc={html} className="h-[760px] w-full bg-background" sandbox="allow-scripts allow-popups" />
+                    <iframe key={`${html}-${editMode}`} title="Generated website preview" srcDoc={editMode ? injectEditMode(html) : html} className="h-[760px] w-full bg-background" sandbox="allow-scripts allow-popups" />
                   </div>
                 </>
               ) : (
