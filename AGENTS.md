@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## OmniCrew service boundaries
+- Use TanStack server functions for Gemini, Resend and external Supabase access; this stack does not deploy Supabase Edge Functions.
+- External Supabase configuration uses EXTERNAL_SUPABASE_* server secrets to avoid managed SUPABASE_* names; never expose the secret key to the browser.
+- Verify the owner through Supabase Auth and an Authorization middleware before generation or test sends; notification recipients come from the saved verified owner, never visitor inputs.
+- Keep private owner and booking fields out of shared preview DTOs; access to a random shop UUID grants only its public preview and booking form.
+- Save structured copy and validated input, not arbitrary HTML; render previews through the escaped site template.
+- Resend uses the linked connector gateway and BOOKING_FROM_EMAIL must be a verified sender; store bookings before sending and use the booking UUID for idempotency.
+- External schema setup lives in setup/ and adds JSON content to existing shops; keep delivery recipients in a separate service-only table to preserve existing shops access policies.

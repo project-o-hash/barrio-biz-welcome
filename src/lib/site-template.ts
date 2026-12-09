@@ -1,6 +1,7 @@
+import type { WebsiteCopy } from "./shop-schema";
 export type Plan = "basic" | "premium";
 export interface SiteInput {
-  name: string; industry: string; staff: string; reviews: string; photos: string[]; email: string; plan: Plan;
+  name: string; industry: string; staff: string; reviews: string; photos: string[]; email: string; plan: Plan; copy?: WebsiteCopy;
 }
 
 const esc = (s: string) =>
@@ -30,10 +31,10 @@ export function buildSiteHtml(i: SiteInput): string {
     "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?w=800",
     "https://images.unsplash.com/photo-1521791136064-7986c2920216?w=800",
   ];
-  const svc = (services.length ? services : ["Consultation", "Service Calls", "Maintenance"])
-    .map((s) => `<div class="card"><div class="ic">★</div><h3>${esc(s)}</h3><p>Fast, licensed and fully insured. Upfront pricing, no surprises.</p></div>`).join("");
+  const svc = (i.copy?.services ?? (services.length ? services : ["Service Calls"]).map(name => ({ name, description: "Contact our team to discuss your needs." })))
+    .map(s => `<div class="card"><div class="ic">★</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p></div>`).join("");
   const team = (staff.length ? staff : ["Our Team"])
-    .map((s) => `<div class="card t"><div class="av">${esc(s.charAt(0).toUpperCase())}</div><h3>${esc(s)}</h3><p>Certified Specialist</p></div>`).join("");
+    .map((s) => `<div class="card t"><div class="av">${esc(s.charAt(0).toUpperCase())}</div><h3>${esc(s)}</h3><p>Team Member</p></div>`).join("");
   const rev = (reviews.length ? reviews : ["Amazing service, highly recommend!"])
     .map((r) => `<div class="card"><div class="stars">★★★★★</div><p>“${esc(r)}”</p></div>`).join("");
   const gal = photos.map((p) => `<img src="${esc(p)}" alt="${name} photo" loading="lazy"/>`).join("");
@@ -52,7 +53,8 @@ section{padding:60px 0}h2{font-size:30px;margin-bottom:24px}.g{display:grid;grid
 footer{background:#0f172a;color:#cbd5e1;padding:36px 0;text-align:center}
 </style>${premium ? DIFY : ""}</head><body>
 <div class="w"><nav><div class="logo">${name}</div><a class="btn" href="#contact">Book Now</a></nav></div>
-<div class="hero"><div class="w"><span class="badge">${premium ? "24/7 · Hablamos Español" : "Locally owned & operated"}</span><h1>${name}</h1><p>${industry}. Trusted by your neighbors — call or book online today.</p><a class="btn" href="#contact">Get a Free Quote</a></div></div>
+<div class="hero"><div class="w"><span class="badge">${premium ? "24/7 · Hablamos Español" : "Locally owned & operated"}</span><h1>${esc(i.copy?.headline ?? i.name)}</h1><p>${industry}</p><a class="btn" href="#contact">Get a Free Quote</a></div></div>
+<section><div class="w"><h2>About Us</h2><p>${esc(i.copy?.about ?? "Contact our team to learn more.")}</p></div></section>
 <section><div class="w"><h2>Our Services</h2><div class="g">${svc}</div></div></section>
 <section class="alt"><div class="w"><h2>Meet the Team</h2><div class="g">${team}</div></div></section>
 <section><div class="w"><h2>What Customers Say</h2><div class="g">${rev}</div></div></section>
